@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Image Dataset — Logistic Regression</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-brand">ML Assignment 01</div>
+    <div class="nav-links">
+      <a href="/">Home</a>
+      <a href="/tabular">Tabular</a>
+      <a href="/image" class="active">Image</a>
+    </div>
+  </nav>
+
+  <div class="page-header">
+    <h1>🩻 Image Dataset</h1>
+    <p>Chest X-Ray Pneumonia — Binary Classification</p>
+  </div>
+
+  <div class="container">
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <div class="alert alert-{{ category }}">{{ message }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    <!-- Train Section -->
+    <div class="section-card">
+      <h2>1. Train Model</h2>
+      <p>Place images in:</p>
+      <ul>
+        <li><code>datasets/images/train/NORMAL/</code></li>
+        <li><code>datasets/images/train/PNEUMONIA/</code></li>
+        <li><code>datasets/images/test/NORMAL/</code></li>
+        <li><code>datasets/images/test/PNEUMONIA/</code></li>
+      </ul>
+      <p><small>Training loads up to 500 images per class. Images are resized to 64×64, grayscale, and flattened.</small></p>
+      <form action="/image/train" method="POST">
+        <button type="submit" class="btn btn-success">Train Logistic Regression</button>
+      </form>
+    </div>
+
+    <!-- Metrics -->
+    {% if meta %}
+    <div class="section-card">
+      <h2>2. Model Performance</h2>
+      <div class="metrics-grid">
+        <div class="metric-box">
+          <div class="metric-value">{{ "%.2f"|format(meta.accuracy * 100) }}%</div>
+          <div class="metric-label">Accuracy</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-value">{{ "%.4f"|format(meta.roc_auc) }}</div>
+          <div class="metric-label">ROC-AUC</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-value">{{ meta.train_samples }}</div>
+          <div class="metric-label">Train Samples</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-value">{{ meta.test_samples }}</div>
+          <div class="metric-label">Test Samples</div>
+        </div>
+      </div>
+
+      <h3>Confusion Matrix</h3>
+      <div class="cm-container">
+        <table class="confusion-matrix">
+          <thead>
+            <tr>
+              <th></th>
+              <th>Predicted: Normal</th>
+              <th>Predicted: Pneumonia</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th>Actual: Normal</th>
+              <td class="cm-tn">{{ meta.confusion_matrix[0][0] }}</td>
+              <td class="cm-fp">{{ meta.confusion_matrix[0][1] }}</td>
+            </tr>
+            <tr>
+              <th>Actual: Pneumonia</th>
+              <td class="cm-fn">{{ meta.confusion_matrix[1][0] }}</td>
+              <td class="cm-tp">{{ meta.confusion_matrix[1][1] }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Classification Report</h3>
+      <table class="report-table">
+        <thead>
+          <tr><th>Class</th><th>Precision</th><th>Recall</th><th>F1-Score</th><th>Support</th></tr>
+        </thead>
+        <tbody>
+          {% for cls in meta.classes %}
+          {% set r = meta.report[cls] %}
+          <tr>
+            <td>{{ cls }}</td>
+            <td>{{ "%.4f"|format(r.precision) }}</td>
+            <td>{{ "%.4f"|format(r.recall) }}</td>
+            <td>{{ "%.4f"|format(r["f1-score"]) }}</td>
+            <td>{{ r.support | int }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+
+    <!-- Predict Section -->
+    <div class="section-card">
+      <h2>3. Predict from Image</h2>
+      <p>Upload a chest X-ray image (JPG/PNG) to classify:</p>
+
+      <div class="upload-area" id="uploadArea">
+        <div class="upload-icon">📁</div>
+        <p>Drag & drop an image here or click to browse</p>
+        <input type="file" id="imageFile" accept=".jpg,.jpeg,.png" style="display:none">
+        <button class="btn btn-outline" onclick="document.getElementById('imageFile').click()">
+          Choose File
+        </button>
+      </div>
+
+      <div id="previewContainer" style="display:none; margin-top:1rem; text-align:center">
+        <img id="previewImg" style="max-width:300px; border-radius:8px; border:2px solid #ddd;"/>
+      </div>
+
+      <button id="predictBtn" class="btn btn-primary" style="margin-top:1rem; display:none">
+        Predict
+      </button>
+
+      <div id="imagePredResult" class="pred-result" style="display:none"></div>
+    </div>
+
+  </div>
+
+  <footer>
+    <p>ML Assignment 01 &mdash; Logistic Regression | Flask | Scikit-Learn</p>
+  </footer>
+
+  <script>
+    const fileInput = document.getElementById("imageFile");
+    const preview   = document.getElementById("previewContainer");
+    const previewImg= document.getElementById("previewImg");
+    const predictBtn= document.getElementById("predictBtn");
+    const resultBox = document.getElementById("imagePredResult");
+    const uploadArea= document.getElementById("uploadArea");
+
+    // Drag & drop
+    uploadArea.addEventListener("dragover", e => { e.preventDefault(); uploadArea.classList.add("drag-over"); });
+    uploadArea.addEventListener("dragleave", ()  => uploadArea.classList.remove("drag-over"));
+    uploadArea.addEventListener("drop", e => {
+      e.preventDefault();
+      uploadArea.classList.remove("drag-over");
+      if (e.dataTransfer.files.length) {
+        fileInput.files = e.dataTransfer.files;
+        showPreview(e.dataTransfer.files[0]);
+      }
+    });
+
+    fileInput.addEventListener("change", () => {
+      if (fileInput.files.length) showPreview(fileInput.files[0]);
+    });
+
+    function showPreview(file) {
+      const reader = new FileReader();
+      reader.onload = e => {
+        previewImg.src = e.target.result;
+        preview.style.display = "block";
+        predictBtn.style.display = "inline-block";
+        resultBox.style.display = "none";
+      };
+      reader.readAsDataURL(file);
+    }
+
+    predictBtn.addEventListener("click", async () => {
+      if (!fileInput.files.length) return;
+      const formData = new FormData();
+      formData.append("file", fileInput.files[0]);
+      predictBtn.textContent = "Predicting...";
+      predictBtn.disabled = true;
+
+      const res  = await fetch("/image/predict", { method: "POST", body: formData });
+      const json = await res.json();
+
+      predictBtn.textContent = "Predict";
+      predictBtn.disabled = false;
+      resultBox.style.display = "block";
+
+      if (json.error) {
+        resultBox.className = "pred-result error";
+        resultBox.innerHTML = `<strong>Error:</strong> ${json.error}`;
+      } else {
+        const isP = json.prediction === 1;
+        resultBox.className = "pred-result " + (isP ? "pred-malignant" : "pred-benign");
+        resultBox.innerHTML = `
+          <h3>Prediction: <span>${json.label}</span></h3>
+          <p>Probability Normal:    <strong>${(json.probability_normal * 100).toFixed(2)}%</strong></p>
+          <p>Probability Pneumonia: <strong>${(json.probability_pneumonia * 100).toFixed(2)}%</strong></p>
+        `;
+      }
+    });
+  </script>
+</body>
+</html>

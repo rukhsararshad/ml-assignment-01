@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Tabular Dataset — Logistic Regression</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-brand">ML Assignment 01</div>
+    <div class="nav-links">
+      <a href="/">Home</a>
+      <a href="/tabular" class="active">Tabular</a>
+      <a href="/image">Image</a>
+    </div>
+  </nav>
+
+  <div class="page-header">
+    <h1>📊 Tabular Dataset</h1>
+    <p>Breast Cancer Wisconsin — Binary Classification</p>
+  </div>
+
+  <div class="container">
+
+    <!-- Flash messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <div class="alert alert-{{ category }}">{{ message }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    <!-- Train Section -->
+    <div class="section-card">
+      <h2>1. Train Model</h2>
+      <p>Dataset: <code>datasets/tabular/data.csv</code> (Breast Cancer Wisconsin from Kaggle)</p>
+      <form action="/tabular/train" method="POST">
+        <button type="submit" class="btn btn-success">Train Logistic Regression</button>
+      </form>
+    </div>
+
+    <!-- Metrics Section -->
+    {% if meta %}
+    <div class="section-card">
+      <h2>2. Model Performance</h2>
+      <div class="metrics-grid">
+        <div class="metric-box">
+          <div class="metric-value">{{ "%.2f"|format(meta.accuracy * 100) }}%</div>
+          <div class="metric-label">Accuracy</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-value">{{ "%.4f"|format(meta.roc_auc) }}</div>
+          <div class="metric-label">ROC-AUC</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-value">{{ meta.train_samples }}</div>
+          <div class="metric-label">Train Samples</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-value">{{ meta.test_samples }}</div>
+          <div class="metric-label">Test Samples</div>
+        </div>
+      </div>
+
+      <!-- Confusion Matrix -->
+      <h3>Confusion Matrix</h3>
+      <div class="cm-container">
+        <table class="confusion-matrix">
+          <thead>
+            <tr>
+              <th></th>
+              <th>Predicted: Benign</th>
+              <th>Predicted: Malignant</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th>Actual: Benign</th>
+              <td class="cm-tn">{{ meta.confusion_matrix[0][0] }}</td>
+              <td class="cm-fp">{{ meta.confusion_matrix[0][1] }}</td>
+            </tr>
+            <tr>
+              <th>Actual: Malignant</th>
+              <td class="cm-fn">{{ meta.confusion_matrix[1][0] }}</td>
+              <td class="cm-tp">{{ meta.confusion_matrix[1][1] }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Classification Report -->
+      <h3>Classification Report</h3>
+      <table class="report-table">
+        <thead>
+          <tr><th>Class</th><th>Precision</th><th>Recall</th><th>F1-Score</th><th>Support</th></tr>
+        </thead>
+        <tbody>
+          {% for cls in ["Benign", "Malignant"] %}
+          {% set r = meta.report[cls] %}
+          <tr>
+            <td>{{ cls }}</td>
+            <td>{{ "%.4f"|format(r.precision) }}</td>
+            <td>{{ "%.4f"|format(r.recall) }}</td>
+            <td>{{ "%.4f"|format(r["f1-score"]) }}</td>
+            <td>{{ r.support | int }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+
+    <!-- Predict Section -->
+    {% if feature_names %}
+    <div class="section-card">
+      <h2>3. Predict New Sample</h2>
+      <p>Enter feature values below (or leave as 0 for defaults):</p>
+      <form id="predictForm">
+        <div class="feature-grid">
+          {% for fname in feature_names %}
+          <div class="feature-input">
+            <label>{{ fname }}</label>
+            <input type="number" name="{{ fname }}" step="any" value="0" required>
+          </div>
+          {% endfor %}
+        </div>
+        <button type="submit" class="btn btn-primary" style="margin-top:1rem">Predict</button>
+      </form>
+      <div id="predResult" class="pred-result" style="display:none"></div>
+    </div>
+    {% endif %}
+
+  </div>
+
+  <footer>
+    <p>ML Assignment 01 &mdash; Logistic Regression | Flask | Scikit-Learn</p>
+  </footer>
+
+  <script>
+    const form = document.getElementById("predictForm");
+    if (form) {
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const data = new FormData(form);
+        const res  = await fetch("/tabular/predict", { method: "POST", body: data });
+        const json = await res.json();
+        const box  = document.getElementById("predResult");
+        box.style.display = "block";
+        if (json.error) {
+          box.className = "pred-result error";
+          box.innerHTML = `<strong>Error:</strong> ${json.error}`;
+        } else {
+          const isM = json.prediction === 1;
+          box.className = "pred-result " + (isM ? "pred-malignant" : "pred-benign");
+          box.innerHTML = `
+            <h3>Prediction: <span>${json.label}</span></h3>
+            <p>Probability Benign:    <strong>${(json.probability_benign * 100).toFixed(2)}%</strong></p>
+            <p>Probability Malignant: <strong>${(json.probability_malignant * 100).toFixed(2)}%</strong></p>
+          `;
+        }
+      });
+    }
+  </script>
+</body>
+</html>

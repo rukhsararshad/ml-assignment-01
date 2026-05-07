@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>ML Assignment 01 — Logistic Regression</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-brand">ML Assignment 01</div>
+    <div class="nav-links">
+      <a href="/">Home</a>
+      <a href="/tabular">Tabular Dataset</a>
+      <a href="/image">Image Dataset</a>
+    </div>
+  </nav>
+
+  <div class="hero">
+    <h1>Logistic Regression<br><span>Binary Classification</span></h1>
+    <p>Apply Logistic Regression on two types of datasets — tabular (CSV) and image data.</p>
+  </div>
+
+  <div class="container">
+    <div class="cards">
+
+      <!-- Tabular Card -->
+      <div class="card">
+        <div class="card-icon">📊</div>
+        <h2>Tabular Dataset</h2>
+        <p><strong>Breast Cancer Wisconsin</strong></p>
+        <p>Binary Classification:<br>
+          <span class="badge benign">Benign (B)</span> vs
+          <span class="badge malignant">Malignant (M)</span>
+        </p>
+        <p class="card-meta">30 numeric features extracted from cell nucleus images.</p>
+        {% if tabular_trained %}
+          <span class="status-badge trained">Model Trained ✓</span>
+        {% else %}
+          <span class="status-badge untrained">Not Trained</span>
+        {% endif %}
+        <a href="/tabular" class="btn btn-primary">Open →</a>
+      </div>
+
+      <!-- Image Card -->
+      <div class="card">
+        <div class="card-icon">🩻</div>
+        <h2>Image Dataset</h2>
+        <p><strong>Chest X-Ray Pneumonia</strong></p>
+        <p>Binary Classification:<br>
+          <span class="badge normal">Normal</span> vs
+          <span class="badge pneumonia">Pneumonia</span>
+        </p>
+        <p class="card-meta">X-ray images flattened to pixel vectors for Logistic Regression.</p>
+        {% if image_trained %}
+          <span class="status-badge trained">Model Trained ✓</span>
+        {% else %}
+          <span class="status-badge untrained">Not Trained</span>
+        {% endif %}
+        <a href="/image" class="btn btn-primary">Open →</a>
+      </div>
+
+    </div>
+
+    <!-- Info Section -->
+    <div class="info-box">
+      <h3>How It Works</h3>
+      <ol>
+        <li>Download the dataset from Kaggle and place it in the correct folder.</li>
+        <li>Click <strong>Train Model</strong> to train Logistic Regression.</li>
+        <li>Use the prediction form to classify new samples.</li>
+      </ol>
+    </div>
+
+    <div class="info-box datasets">
+      <h3>Dataset Setup</h3>
+      <table>
+        <thead><tr><th>Type</th><th>Dataset</th><th>Place files in</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>Tabular</td>
+            <td>Breast Cancer Wisconsin<br><small>uciml/breast-cancer-wisconsin-data</small></td>
+            <td><code>datasets/tabular/data.csv</code></td>
+          </tr>
+          <tr>
+            <td>Image</td>
+            <td>Chest X-Ray Pneumonia<br><small>paultimothymooney/chest-xray-pneumonia</small></td>
+            <td><code>datasets/images/train/NORMAL/<br>datasets/images/train/PNEUMONIA/<br>datasets/images/test/NORMAL/<br>datasets/images/test/PNEUMONIA/</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <footer>
+    <p>ML Assignment 01 &mdash; Logistic Regression | Flask | Scikit-Learn</p>
+  </footer>
+</body>
+</html>
